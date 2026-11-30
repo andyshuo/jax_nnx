@@ -1,0 +1,15 @@
+{
+  "loss": 1.2378567457199097,
+  "metrics": {
+    "Losses/approx_kl": 0.20847105979919434,
+    "Losses/clipfracs": 0.875,
+    "Losses/entropy_loss": 1.703125,
+    "Losses/explained_var": 0.16779685020446777,
+    "Losses/loss": 1.2378567457199097,
+    "Losses/old_approx_kl": 0.70703125,
+    "Losses/pg_loss": 0.19480042159557343,
+    "Losses/v_loss": 2.120208501815796
+  },
+  "seed": 0,
+  "variant": "cleanrl"
+}
