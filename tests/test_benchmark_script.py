@@ -16,6 +16,36 @@ def benchmark():
     return module
 
 
+def test_variants_cover_every_config(benchmark):
+    import main
+
+    assert len(benchmark.VARIANTS) == 7
+    assert set(benchmark.VARIANTS) == set(main.CONFIG_CHOICES)
+    assert benchmark.VARIANTS == main.CONFIG_CHOICES  # same order too
+
+
+def test_variants_flag_builds_one_command_per_variant(monkeypatch, benchmark, tmp_path):
+    commands = []
+
+    class Ok:
+        returncode = 0
+        stdout = ''
+        stderr = ''
+
+    def fake_run(cmd, **kwargs):
+        commands.append(cmd)
+        return Ok()
+
+    monkeypatch.setattr(benchmark.subprocess, 'run', fake_run)
+
+    exit_code = benchmark.main(['--variants', 'vit', 'tiny', '--logdir', str(tmp_path)])
+
+    assert exit_code == 0
+    assert len(commands) == 2
+    configs = [cmd[cmd.index('--config') + 1] for cmd in commands]
+    assert configs == ['vit', 'tiny']
+
+
 def test_eval_pattern_parses_the_training_output(benchmark):
     stdout = 'iter 1/10 step=16,384 loss=0.123 sps=100\neval @ step 16,384: return=2.50 over 8 episodes\n'
 
@@ -38,7 +68,7 @@ def test_to_markdown_renders_a_row_per_variant(benchmark):
     assert '`jepa` (failed)' in table
 
 
-def test_run_variant_reports_a_failure(monkeypatch, benchmark):
+def test_run_variant_reports_a_failure(monkeypatch, benchmark, tmp_path):
     class Failed:
         returncode = 1
         stdout = ''
@@ -46,13 +76,13 @@ def test_run_variant_reports_a_failure(monkeypatch, benchmark):
 
     monkeypatch.setattr(benchmark.subprocess, 'run', lambda *a, **k: Failed())
 
-    result = benchmark.run_variant('cleanrl', 100, Path('/tmp/x'), 1, 8, [])
+    result = benchmark.run_variant('cleanrl', 100, tmp_path, 1, 8, [])
 
     assert result['status'] == 'failed'
     assert result['returncode'] == 1
 
 
-def test_run_variant_parses_evaluations(monkeypatch, benchmark):
+def test_run_variant_parses_evaluations(monkeypatch, benchmark, tmp_path):
     class Ok:
         returncode = 0
         stderr = ''
@@ -64,7 +94,7 @@ def test_run_variant_parses_evaluations(monkeypatch, benchmark):
 
     monkeypatch.setattr(benchmark.subprocess, 'run', lambda *a, **k: Ok())
 
-    result = benchmark.run_variant('vae', 100, Path('/tmp/x'), 1, 8, [])
+    result = benchmark.run_variant('vae', 100, tmp_path, 1, 8, [])
 
     assert result['status'] == 'ok'
     assert result['params'] == 2393667

@@ -13,7 +13,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-VARIANTS = ('cleanrl', 'nature', 'impala', 'vae', 'jepa')
+# Keep this tuple in the same order as ``main.CONFIG_CHOICES``; a test asserts the
+# two never drift so the benchmark cannot silently skip a variant again.
+VARIANTS = ('cleanrl', 'vae', 'nature', 'impala', 'jepa', 'vit', 'tiny')
 EVAL_PATTERN = re.compile(r'return=([-\d.]+) over (\d+) episodes')
 
 
