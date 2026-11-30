@@ -1,0 +1,16 @@
+{
+  "loss": 2.974423885345459,
+  "metrics": {
+    "Losses/approx_kl": 0.5245946645736694,
+    "Losses/aux_loss": 2.1585278511047363,
+    "Losses/clipfracs": 0.75,
+    "Losses/entropy_loss": 1.546875,
+    "Losses/explained_var": 0.16779685020446777,
+    "Losses/loss": 2.974423885345459,
+    "Losses/old_approx_kl": 1.049560546875,
+    "Losses/pg_loss": 0.1929655373096466,
+    "Losses/v_loss": 5.162178993225098
+  },
+  "seed": 0,
+  "variant": "jepa"
+}
