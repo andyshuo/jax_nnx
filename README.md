@@ -13,7 +13,7 @@ environment wrappers and PPO objective; one `--config` flag selects the encoder:
 | `impala`  | deep IMPALA CNN (2 res blocks/stage) | none (plain PPO)             | `--config impala`  |
 | `jepa`    | ResNet + latent predictor         | JEPA-style latent prediction    | `--config jepa`    |
 | `vit`     | small Vision Transformer          | none (plain PPO)                | `--config vit`     |
-| `tiny`    | 3-stage CNN, 3,712 parameters     | none (plain PPO)                | `--config tiny`    |
+| `tiny`    | 3-stage CNN, 270,224 parameters   | none (plain PPO)                | `--config tiny`    |
 
 The `vae` variant encodes each frame into `num_categories × categorical_dim` discrete
 latents with a straight-through estimator, then feeds the flattened latent codes to a
