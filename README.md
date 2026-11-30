@@ -2,8 +2,8 @@
 
 PPO on [ProcGen](https://github.com/openai/procgen) written in JAX with [Flax NNX](https://flax.readthedocs.io/en/latest/nnx_basics.html).
 
-The repo contains two reference implementations that share the same training loop,
-environment wrappers and PPO objective:
+The repo contains seven reference implementations that share the same training loop,
+environment wrappers and PPO objective; one `--config` flag selects the encoder:
 
 | Variant   | Encoder                           | Extra losses                    | Select with        |
 | --------- | --------------------------------- | ------------------------------- | ------------------ |
@@ -51,7 +51,7 @@ Useful flags:
 
 | Flag              | Default | Meaning                                              |
 | ----------------- | ------- | ---------------------------------------------------- |
-| `--config`        | `vae`   | `cleanrl` or `vae`                                   |
+| `--config`        | `vae`   | `cleanrl`, `vae`, `nature`, `impala`, `jepa`, `vit` or `tiny` (see the variant table) |
 | `--seed`          | `1`     | Seeds Python, NumPy and JAX                          |
 | `--logdir`        | `logs`  | Root for timestamped run directories and checkpoints |
 | `--no-wandb`      | off     | Disable W&B entirely (no account needed)             |
@@ -89,13 +89,18 @@ shared/
   make_envs.py          ProcGen vectorised env + gym wrappers
   logger.py             Weights & Biases / no-op logging backend
 ppo_cleanrl/            ResNet encoder variant
-  agent.py  config.py  episode.py  modules.py  utils.py
-ppo_vae/                discrete-VAE encoder variant
-  agent.py  config.py  episode.py  modules.py  utils.py
-  agent.py  config.py  episode.py  modules.py  utils.py   (same five files per variant)
+ppo_vae/                discrete-VAE encoder variant (the default)
+ppo_nature/             DQN "Nature" CNN variant
+ppo_impala/             deep IMPALA CNN variant
+ppo_jepa/               ResNet + latent predictor variant
+ppo_vit/                small Vision Transformer variant
+ppo_tiny/               small 3-stage CNN variant
 shared/                 ppo.py (losses/GAE), episode.py, make_envs.py, logger, compat
 tests/                  pytest suite (models, losses, GAE, CLI, env wrappers, variants)
 ```
+
+Each `ppo_<variant>/` package contains the same five files: `agent.py`, `config.py`,
+`episode.py`, `modules.py` and `utils.py`.
 
 ## Benchmarking the variants
 

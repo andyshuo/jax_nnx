@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "jax-nnx"
 version = "0.1.0"
-description = "PPO on ProcGen in JAX/Flax NNX, with a ResNet baseline and a VAE-encoder variant"
+description = "PPO on ProcGen in JAX/Flax NNX: seven encoder variants behind one training loop, the discrete VAE as default plus ResNet, Nature CNN, IMPALA, JEPA, ViT and tiny CNN"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
