@@ -1,10 +1,15 @@
 """Guards against re-introducing private paths, identities or dead code."""
 
+import ast
+import re
 from pathlib import Path
 
 import pytest
 
+import main
+
 ROOT = Path(__file__).resolve().parents[1]
+CLEANRL_UTILS = ROOT / 'ppo_cleanrl' / 'utils.py'
 SOURCE_DIRS = [
     'shared',
     'scripts',
@@ -23,10 +28,42 @@ def read(path: Path) -> str:
     return path.read_text(encoding='utf-8', errors='ignore')
 
 
+def function_arguments(text: str, name: str) -> list[str] | None:
+    """Positional argument names of the top-level function ``name``, if it exists."""
+    for node in ast.parse(text).body:
+        if isinstance(node, ast.FunctionDef) and node.name == name:
+            return [argument.arg for argument in node.args.args]
+    return None
+
+
+def reexports_from(text: str, module: str, name: str) -> bool:
+    """Whether ``text`` imports ``name`` from ``module``."""
+    return any(
+        isinstance(node, ast.ImportFrom) and node.module == module and any(alias.name == name for alias in node.names)
+        for node in ast.walk(ast.parse(text))
+    )
+
+
+def training_utils_source(kind: str) -> tuple[Path, str]:
+    """Return the utils file and source that implement ``kind``'s shared trainer.
+
+    ``ppo_nature``, ``ppo_impala``, ``ppo_vit`` and ``ppo_tiny`` re-export
+    ``ppo_cleanrl.utils`` instead of copying it, so their guards resolve to the
+    module the variant actually runs; variants with their own trainer are guarded
+    in place.
+    """
+    path = ROOT / f'ppo_{kind}' / 'utils.py'
+    text = read(path)
+    if function_arguments(text, 'get_optimizer') is not None:
+        return path, text
+    assert reexports_from(text, 'ppo_cleanrl.utils', 'get_optimizer'), (
+        f'{path.relative_to(ROOT)} must define get_optimizer(config, agent) or re-export it from ppo_cleanrl.utils'
+    )
+    return CLEANRL_UTILS, read(CLEANRL_UTILS)
+
+
 def test_every_variant_package_is_complete():
     """Each CLI variant must ship the five modules ``main`` imports."""
-    import main
-
     for kind in main.CONFIG_CHOICES:
         package = ROOT / f'ppo_{kind}'
         for module in ('agent.py', 'config.py', 'episode.py', 'modules.py', 'utils.py'):
@@ -34,8 +71,6 @@ def test_every_variant_package_is_complete():
 
 
 def test_variants_match_the_cli_choices():
-    import main
-
     for kind in main.CONFIG_CHOICES:
         assert (ROOT / f'ppo_{kind}').is_dir(), kind
 
@@ -68,24 +103,52 @@ def test_no_import_from_the_removed_shared_config_module():
     assert not offenders, f'imports of the never-existing shared.config: {offenders}'
 
 
-def test_no_broken_optimizer_call_signature():
-    """``get_optimizer`` must take the agent explicitly."""
-    for name in ('ppo_cleanrl', 'ppo_vae'):
-        text = read(ROOT / name / 'utils.py')
-        assert 'def get_optimizer(config, agent):' in text, name
+@pytest.mark.parametrize('kind', main.CONFIG_CHOICES)
+def test_no_broken_optimizer_call_signature(kind):
+    """``get_optimizer`` must take the agent explicitly, whether defined or re-exported."""
+    path, text = training_utils_source(kind)
+    arguments = function_arguments(text, 'get_optimizer')
+
+    assert arguments == ['config', 'agent'], (
+        f'{path.relative_to(ROOT)}: get_optimizer must take (config, agent), not {arguments}'
+    )
 
 
-def test_gaes_are_not_hard_coded_to_256_steps():
-    for name in ('ppo_cleanrl', 'ppo_vae'):
-        text = read(ROOT / name / 'utils.py')
-        assert 'num_steps = 256' not in text, name
-        assert 'range(num_steps)' not in text, name
+@pytest.mark.parametrize('kind', main.CONFIG_CHOICES)
+def test_gaes_are_not_hard_coded_to_256_steps(kind):
+    path, text = training_utils_source(kind)
+
+    assert 'num_steps = 256' not in text, path.relative_to(ROOT)
+    assert 'range(num_steps)' not in text, path.relative_to(ROOT)
 
 
-def test_wandb_is_not_imported_eagerly_by_training_utils():
-    for name in ('ppo_cleanrl', 'ppo_vae'):
-        text = read(ROOT / name / 'utils.py')
-        assert 'import wandb' not in text, name
+@pytest.mark.parametrize('kind', main.CONFIG_CHOICES)
+def test_wandb_is_not_imported_eagerly_by_training_utils(kind):
+    path, text = training_utils_source(kind)
+
+    assert 'import wandb' not in text, path.relative_to(ROOT)
+
+
+def readme_layout_block() -> str:
+    """Return the fenced repository-layout block from ``README.md``."""
+    content = read(ROOT / 'README.md')
+    _, separator, tail = content.partition('## Repository layout')
+
+    assert separator, 'README is missing the "## Repository layout" section'
+    match = re.search(r'```[^\n]*\n(.*?)```', tail, re.S)
+    assert match, 'README repository-layout section has no fenced block'
+    return match.group(1)
+
+
+def test_readme_lists_every_variant_directory():
+    """The layout block names exactly the ``ppo_*`` packages that exist."""
+    listed = set(re.findall(r'\bppo_[a-z0-9_]+\b', readme_layout_block()))
+    packages = {path.name for path in ROOT.glob('ppo_*') if path.is_dir()}
+
+    missing = sorted(packages - listed)
+    stale = sorted(listed - packages)
+    assert not missing, f'README layout block does not list: {missing}'
+    assert not stale, f'README layout block lists missing packages: {stale}'
 
 
 def test_readme_is_present_and_substantive():
